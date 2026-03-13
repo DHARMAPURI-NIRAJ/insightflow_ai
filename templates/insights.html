@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Insights History – InsightFlow AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Insights History</h1>
+    <p class="page-sub">All previously generated insight reports for your business.</p>
+  </div>
+  <a href="{{ url_for('dashboard.index') }}" class="btn-back">
+    <i data-feather="arrow-left"></i> Back to Dashboard
+  </a>
+</div>
+
+{% if insights %}
+<div class="insights-history-list">
+  {% for ins in insights %}
+  <div class="history-card">
+    <div class="history-header">
+      <div class="history-date">
+        <i data-feather="calendar"></i>
+        {{ ins.created_at.strftime('%B %d, %Y at %H:%M') }}
+      </div>
+      <div class="history-score score-{% if ins.overall_sentiment_score >= 65 %}good{% elif ins.overall_sentiment_score >= 45 %}avg{% else %}bad{% endif %}">
+        {{ ins.overall_sentiment_score }}% satisfaction
+      </div>
+    </div>
+
+    <p class="history-summary">{{ ins.summary }}</p>
+
+    <div class="history-stats">
+      <span class="hstat positive">✅ {{ ins.positive_percent }}% positive</span>
+      <span class="hstat negative">❌ {{ ins.negative_percent }}% negative</span>
+      <span class="hstat neutral">➖ {{ ins.neutral_percent }}% neutral</span>
+      <span class="hstat reviews">📊 {{ ins.total_reviews_analyzed }} reviews</span>
+    </div>
+
+    {% set recs = ins.recommendations | fromjson if ins.recommendations else [] %}
+    {% if recs %}
+    <div class="history-recs">
+      <strong>Top Recommendations:</strong>
+      <ul>
+        {% for r in recs[:3] %}
+        <li>{{ r }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state-card">
+  <div class="empty-icon"><i data-feather="clock"></i></div>
+  <h3>No insights generated yet</h3>
+  <p>Go to your <a href="{{ url_for('dashboard.index') }}">Dashboard</a> and click <strong>Generate Business Insights</strong>.</p>
+</div>
+{% endif %}
+{% endblock %}

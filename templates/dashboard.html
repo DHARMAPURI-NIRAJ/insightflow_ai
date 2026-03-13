@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – InsightFlow AI{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-sub">{{ user.business_name }} — {{ user.business_category }}</p>
+  </div>
+  <button class="btn-generate" id="generateBtn" onclick="runFullPipeline()">
+    <i data-feather="zap"></i>
+    <span id="generateBtnText">Generate Business Insights</span>
+  </button>
+</div>
+
+<!-- Pipeline Progress Modal -->
+<div id="pipelineModal" class="modal-overlay" style="display:none;">
+  <div class="modal-box">
+    <div class="modal-spinner"></div>
+    <h3>Running AI Pipeline</h3>
+    <p class="modal-sub">Collecting reviews, running NLP, generating insights…</p>
+    <div id="pipelineLog" class="pipeline-log"></div>
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-icon blue"><i data-feather="message-square"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">{{ total_reviews }}</div>
+      <div class="stat-label">Total Reviews</div>
+    </div>
+  </div>
+
+  {% if insight %}
+  <div class="stat-card">
+    <div class="stat-icon {% if insight.overall_score >= 65 %}green{% elif insight.overall_score >= 45 %}yellow{% else %}red{% endif %}">
+      <i data-feather="trending-up"></i>
+    </div>
+    <div class="stat-body">
+      <div class="stat-value">{{ insight.overall_score }}%</div>
+      <div class="stat-label">Satisfaction Score</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon green"><i data-feather="thumbs-up"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">{{ insight.positive_pct }}%</div>
+      <div class="stat-label">Positive Reviews</div>
+    </div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-icon red"><i data-feather="thumbs-down"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">{{ insight.negative_pct }}%</div>
+      <div class="stat-label">Negative Reviews</div>
+    </div>
+  </div>
+  {% else %}
+  <div class="stat-card empty-stat">
+    <div class="stat-icon grey"><i data-feather="activity"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">—</div>
+      <div class="stat-label">Satisfaction Score</div>
+    </div>
+  </div>
+  <div class="stat-card empty-stat">
+    <div class="stat-icon grey"><i data-feather="thumbs-up"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">—</div>
+      <div class="stat-label">Positive Reviews</div>
+    </div>
+  </div>
+  <div class="stat-card empty-stat">
+    <div class="stat-icon grey"><i data-feather="thumbs-down"></i></div>
+    <div class="stat-body">
+      <div class="stat-value">—</div>
+      <div class="stat-label">Negative Reviews</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if not insight %}
+<!-- Empty State -->
+<div class="empty-state-card">
+  <div class="empty-icon"><i data-feather="bar-chart-2"></i></div>
+  <h3>No insights generated yet</h3>
+  <p>
+    {% if not profile or (not profile.google_maps_url and not profile.amazon_url) %}
+    Start by <a href="{{ url_for('profile.setup') }}">setting up your business profile</a> to connect your review sources.
+    {% else %}
+    Click <strong>Generate Business Insights</strong> above to collect reviews and run AI analysis.
+    {% endif %}
+  </p>
+</div>
+{% else %}
+
+<!-- AI Summary -->
+<div class="insight-summary-card">
+  <div class="summary-badge"><i data-feather="cpu"></i> AI Summary</div>
+  <p>{{ insight.summary }}</p>
+  <div class="summary-meta">Last analyzed: {{ insight.analyzed_at }} · {{ insight.total_analyzed }} reviews analyzed</div>
+</div>
+
+<!-- Charts Grid -->
+<div class="charts-grid">
+  <!-- Sentiment Pie -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Sentiment Distribution</h3>
+      <span class="chart-sub">Positive vs Negative vs Neutral</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="sentimentChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Rating Distribution -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Rating Distribution</h3>
+      <span class="chart-sub">Star ratings breakdown</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="ratingChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Emotion Breakdown -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <h3>Emotion Breakdown</h3>
+      <span class="chart-sub">Customer emotional tone</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="emotionChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Review Trend -->
+  <div class="chart-card chart-wide">
+    <div class="chart-header">
+      <h3>Review Volume Trend</h3>
+      <span class="chart-sub">Monthly review activity</span>
+    </div>
+    <div class="chart-container">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Topics Bar Chart -->
+{% if insight.top_topics %}
+<div class="chart-card chart-full">
+  <div class="chart-header">
+    <h3>Trending Topics</h3>
+    <span class="chart-sub">Most discussed subject areas from reviews</span>
+  </div>
+  <div class="topics-chips">
+    {% for topic in insight.top_topics %}
+    <span class="topic-chip">{{ topic }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Keywords Cloud -->
+{% if insight.top_keywords %}
+<div class="chart-card chart-full">
+  <div class="chart-header">
+    <h3>Top Keywords</h3>
+    <span class="chart-sub">Most extracted terms from customer reviews</span>
+  </div>
+  <div class="keyword-cloud">
+    {% for kw in insight.top_keywords %}
+    <span class="keyword-tag" style="font-size: {{ [0.8, 0.9, 1.0, 1.1, 1.2, 1.3]|random }}rem;">{{ kw }}</span>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Two column: Pain Points + Strengths -->
+<div class="insights-two-col">
+  <div class="insight-panel pain-panel">
+    <div class="panel-header">
+      <i data-feather="alert-triangle"></i>
+      <h3>Customer Pain Points</h3>
+    </div>
+    {% if insight.pain_points %}
+      {% for point in insight.pain_points %}
+      <div class="insight-item pain-item">
+        <i data-feather="minus-circle"></i>
+        <span>{{ point }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="no-data">No significant pain points detected.</p>
+    {% endif %}
+  </div>
+
+  <div class="insight-panel strength-panel">
+    <div class="panel-header">
+      <i data-feather="star"></i>
+      <h3>Identified Strengths</h3>
+    </div>
+    {% if insight.strengths %}
+      {% for strength in insight.strengths %}
+      <div class="insight-item strength-item">
+        <i data-feather="check-circle"></i>
+        <span>{{ strength }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="no-data">No specific strengths detected yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- AI Recommendations -->
+{% if insight.recommendations %}
+<div class="chart-card chart-full recommendations-card">
+  <div class="chart-header">
+    <div class="reco-badge"><i data-feather="zap"></i> AI Recommendations</div>
+    <span class="chart-sub">Actionable suggestions based on your reviews</span>
+  </div>
+  <div class="recommendations-grid">
+    {% for rec in insight.recommendations %}
+    <div class="reco-item">
+      <div class="reco-number">{{ loop.index }}</div>
+      <p>{{ rec }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Review Sources -->
+{% if sources %}
+<div class="chart-card chart-full">
+  <div class="chart-header">
+    <h3>Review Sources</h3>
+    <span class="chart-sub">Where your reviews come from</span>
+  </div>
+  <div class="sources-row">
+    {% for source, count in sources.items() %}
+    <div class="source-pill">
+      {% if source == 'google' %}<span class="src-dot google-dot"></span>
+      {% elif source == 'amazon' %}<span class="src-dot amazon-dot"></span>
+      {% else %}<span class="src-dot survey-dot"></span>{% endif %}
+      {{ source|title }}: <strong>{{ count }}</strong>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endif %} {# end if insight #}
+
+<!-- Hidden data for JS charts -->
+{% if insight %}
+<script id="chartData" type="application/json">
+{
+  "sentiment": {
+    "positive": {{ insight.positive_pct }},
+    "negative": {{ insight.negative_pct }},
+    "neutral": {{ insight.neutral_pct }}
+  },
+  "emotions": {{ insight.emotion_breakdown | tojson }},
+  "ratings": {{ insight.rating_distribution | tojson }},
+  "trend": {{ insight.review_trend | tojson }}
+}
+</script>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

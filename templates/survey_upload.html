@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Upload Survey – InsightFlow AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Survey Upload</h1>
+    <p class="page-sub">Import customer feedback from CSV or Excel files for NLP analysis.</p>
+  </div>
+</div>
+
+<div class="content-grid-1col">
+  <div class="card-form">
+    <div class="upload-zone" id="uploadZone">
+      <div class="upload-icon">
+        <i data-feather="upload-cloud"></i>
+      </div>
+      <h3>Drop your file here</h3>
+      <p>Supports CSV and Excel (.xlsx, .xls)</p>
+      <form method="POST" action="{{ url_for('profile.upload_survey') }}"
+            enctype="multipart/form-data" id="uploadForm">
+        <label class="upload-btn">
+          <i data-feather="folder"></i> Browse Files
+          <input type="file" name="file" id="fileInput" accept=".csv,.xlsx,.xls" hidden>
+        </label>
+        <div id="fileName" class="file-name-display" style="display:none;"></div>
+        <button type="submit" class="btn-save" id="submitBtn" style="display:none;">
+          <i data-feather="upload"></i> Import Reviews
+        </button>
+      </form>
+    </div>
+
+    <div class="format-guide">
+      <h4>Expected File Format</h4>
+      <p>Your file should include these columns (column names are flexible):</p>
+      <div class="columns-table">
+        <div class="col-row header-row">
+          <span>Column</span><span>Required</span><span>Example</span>
+        </div>
+        <div class="col-row">
+          <span><code>feedback</code> / <code>review</code> / <code>comment</code></span>
+          <span class="badge-required">Required</span>
+          <span>"Great product, fast delivery!"</span>
+        </div>
+        <div class="col-row">
+          <span><code>rating</code> / <code>score</code></span>
+          <span class="badge-optional">Optional</span>
+          <span>4.5</span>
+        </div>
+        <div class="col-row">
+          <span><code>customer_name</code> / <code>name</code></span>
+          <span class="badge-optional">Optional</span>
+          <span>John Smith</span>
+        </div>
+        <div class="col-row">
+          <span><code>product_name</code> / <code>product</code></span>
+          <span class="badge-optional">Optional</span>
+          <span>Blue Widget Pro</span>
+        </div>
+        <div class="col-row">
+          <span><code>date</code> / <code>survey_date</code></span>
+          <span class="badge-optional">Optional</span>
+          <span>2024-01-15</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const fileName = document.getElementById('fileName');
+  const submitBtn = document.getElementById('submitBtn');
+  const uploadZone = document.getElementById('uploadZone');
+
+  fileInput.addEventListener('change', function() {
+    if (this.files[0]) {
+      fileName.textContent = '📄 ' + this.files[0].name;
+      fileName.style.display = 'block';
+      submitBtn.style.display = 'inline-flex';
+      feather.replace();
+    }
+  });
+
+  // Drag & drop
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const dt = e.dataTransfer;
+    if (dt.files[0]) {
+      fileInput.files = dt.files;
+      fileName.textContent = '📄 ' + dt.files[0].name;
+      fileName.style.display = 'block';
+      submitBtn.style.display = 'inline-flex';
+      feather.replace();
+    }
+  });
+</script>
+{% endblock %}
